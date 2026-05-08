@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terminal do Obreiro - Consulta Individual</title>
+    
+    <!-- Bibliotecas PDF e Firebase -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --primary: #0a2342;
+            --secondary: #d4af37;
+            --bg: #f4f4f9;
+            --white: #ffffff;
+            --success: #2e7d32;
+            --danger: #c62828;
+            --whatsapp: #25d366;
+            --anistia: #8e24aa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: var(--bg);
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- TELA DE LOGIN --- */
+        #login-screen {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-box {
+            background: var(--white);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+            border-top: 5px solid var(--secondary);
+        }
+
+        .login-box img { max-height: 100px; margin-bottom: 15px; }
+        .login-box input {
+            width: 100%;
+            padding: 12px;
+            margin: 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        /* --- DASHBOARD DO OBREIRO --- */
+        #main-content { display: none; flex: 1; flex-direction: column; }
+        
+        header {
+            background-color: var(--primary);
+            color: var(--secondary);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 4px solid var(--secondary);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 20px;
+            background: var(--white);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            flex: 1;
+        }
+
+        .info-obreiro {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .actions-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: 0.3s;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .btn-whatsapp { background: var(--whatsapp); color: white; }
+        .btn-pdf { background: #34495e; color: white; } /* Cor atualizada para o PDF para não confundir com o Sair */
+        .btn-primary { background: var(--primary); color: var(--secondary); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { padding: 12px; border: 1px solid #eee; text-align: left; }
+        th { background: #f8f9fa; color: var(--primary); }
+
+        .status-pago { color: var(--success); font-weight: bold; }
+        .status-pendente { color: var(--danger); font-weight: bold; }
+        .status-anistiado { color: var(--anistia); font-weight: bold; }
+
+        footer {
+            text-align: center;
+            padding: 15px;
+            font-size: 12px;
+            color: #777;
+            background: #eee;
+            margin-top: auto;
+            font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            .actions-bar { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TELA DE LOGIN -->
+    <div id="login-screen">
+        <div class="login-box">
+            <img id="login-logo" src="" alt="Logo Loja" style="display: none;">
+            <h2 id="login-loja-nome" style="color: var(--primary);">Terminal do Obreiro</h2>
+            <p style="color: #555;">Insira seu CIM para acessar seu extrato</p>
+            <input type="text" id="cimLogin" placeholder="Digite seu CIM">
+            <button class="btn btn-primary" style="width: 100%;" onclick="fazerLogin()">Entrar no Sistema</button>
+        </div>
+    </div>
+
+    <!-- TELA PRINCIPAL (DASHBOARD) -->
+    <div id="main-content">
+        <header>
+            <img id="header-logo" src="" alt="Brasão" style="max-height: 70px; margin-bottom: 10px; display:none;">
+            <h1 id="header-loja-nome" style="margin: 0; font-size: 22px;">Nome da Loja</h1>
+        </header>
+
+        <div class="container">
+            <div class="info-obreiro">
+                <h3 style="margin: 0; color: var(--primary);" id="nomeObreiro">Ir.'. ---</h3>
+                <p style="margin: 5px 0 0 0; color: #555;" id="cimObreiro">CIM: ---</p>
+            </div>
+
+            <div class="actions-bar">
+                <a href="#" id="linkVM" class="btn btn-whatsapp" target="_blank">📲 Falar com V.'.M.'.</a>
+                <a href="#" id="linkTes" class="btn btn-whatsapp" target="_blank">📲 Falar com Tesoureiro</a>
+            </div>
+
+            <div class="actions-bar">
+                <button class="btn btn-pdf" onclick="baixarRelatorioCompleto()">📥 Baixar Relatório Completo</button>
+                <button class="btn btn-danger" onclick="fazerLogoff()">🚪 Sair e Voltar</button>
+            </div>
+
+            <h3 style="color: var(--primary); border-bottom: 2px solid var(--secondary); padding-bottom: 5px;">Seu Extrato Financeiro</h3>
+            <div id="area-impressao">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Referência</th>
+                            <th>Vencimento</th>
+                            <th>Valor</th>
+                            <th>Status</th>
+                            <th style="text-align: center;">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpoTabela"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer>
+            DESENVOLVIDO POR MI JUVENCIO JR
+        </footer>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO DO FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyDlohqqSz4PWgNB06jfoAXU_OTv7F3TdZA",
+            authDomain: "tesouraria-maconica.firebaseapp.com",
+            databaseURL: "https://tesouraria-maconica-default-rtdb.firebaseio.com",
+            projectId: "tesouraria-maconica",
+            storageBucket: "tesouraria-maconica.firebasestorage.app",
+            messagingSenderId: "726019769487",
+            appId: "1:726019769487:web:1db8655db9045c1f909cfa"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let db = null;
+        let obreiroLogado = null;
+
+        // Carrega dados iniciais para preparar a tela de login
+        database.ref('tesourariaDB').on('value', (snapshot) => {
+            db = snapshot.val();
+            if(db && db.config) {
+                document.getElementById('login-loja-nome').innerText = db.config.lojaNome;
+                if(db.config.logo) {
+                    document.getElementById('login-logo').src = db.config.logo;
+                    document.getElementById('login-logo').style.display = 'inline-block';
+                }
+            }
+        });
+
+        // Função de Login
+        function fazerLogin() {
+            if(!db || !db.obreiros) return alert("Banco de dados carregando ou vazio...");
+            
+            const cimInput = document.getElementById('cimLogin').value.trim();
+            if(!cimInput) return alert("Por favor, digite o CIM.");
+
+            const obreiro = db.obreiros.find(o => o.cim === cimInput);
+
+            if(obreiro) {
+                obreiroLogado = obreiro;
+                carregarInterfaceObreiro();
+            } else {
+                alert("CIM não encontrado no banco de dados. Verifique com o Tesoureiro.");
+            }
+        }
+
+        // Função de Logoff (Sair)
+        function fazerLogoff() {
+            obreiroLogado = null; // Limpa o usuário da memória
+            document.getElementById('cimLogin').value = ''; // Limpa o campo digitado
+            document.getElementById('main-content').style.display = 'none'; // Esconde o dashboard
+            document.getElementById('login-screen').style.display = 'flex'; // Mostra o login novamente
+        }
+
+        // Função para montar a tela após o login
+        function carregarInterfaceObreiro() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-content').style.display = 'flex';
+
+            // Preencher Cabeçalho
+            document.getElementById('header-loja-nome').innerText = `${db.config.lojaNome} nº ${db.config.lojaNumero}`;
+            if(db.config.logo) {
+                document.getElementById('header-logo').src = db.config.logo;
+                document.getElementById('header-logo').style.display = 'inline-block';
+            }
+
+            // Preencher Info
+            document.getElementById('nomeObreiro').innerText = `Ir.'. ${obreiroLogado.nome}`;
+            document.getElementById('cimObreiro').innerText = `CIM: ${obreiroLogado.cim}`;
+
+            // Configurar Botões WhatsApp
+            const msgPadraoVM = encodeURIComponent(`Saudações V.'.M.'., aqui quem fala é o Ir.'. ${obreiroLogado.nome}.`);
+            const msgPadraoTes = encodeURIComponent(`Saudações Ir.'. Tesoureiro, aqui quem fala é o Ir.'. ${obreiroLogado.nome}. Gostaria de tratar sobre meu extrato financeiro.`);
+            
+            document.getElementById('linkVM').href = `https://api.whatsapp.com/send?phone=${db.config.vmTel}&text=${msgPadraoVM}`;
+            document.getElementById('linkTes').href = `https://api.whatsapp.com/send?phone=${db.config.tesTel}&text=${msgPadraoTes}`;
+
+            carregarTabela();
+        }
+
+        // Carregar a tabela de parcelas na tela
+        function carregarTabela() {
+            const tbody = document.getElementById('corpoTabela');
+            tbody.innerHTML = "";
+
+            if(!db.parcelas) return;
+
+            const parcelas = db.parcelas.filter(p => p.cimObreiro === obreiroLogado.cim)
+                                       .sort((a,b) => new Date(a.vencimento) - new Date(b.vencimento));
+
+            if(parcelas.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #777;">Nenhuma cobrança registrada.</td></tr>`;
+                return;
+            }
+
+            parcelas.forEach(p => {
+                let btnRecibo = '---';
+                if(p.status === 'pago') {
+                    btnRecibo = `<button class="btn btn-primary" style="padding: 6px 10px; font-size: 11px; margin: 0 auto;" onclick="baixarRecibo(${p.id})">🧾 Emitir Recibo</button>`;
+                }
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${p.ref}</td>
+                        <td>${p.vencimento.split('-').reverse().join('/')}</td>
+                        <td>R$ ${p.valor.toFixed(2)}</td>
+                        <td><span class="status-${p.status}">${p.status.toUpperCase()}</span></td>
+                        <td style="text-align: center;">${btnRecibo}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Geração do PDF Completo (A4)
+        function baixarRelatorioCompleto() {
+            const agora = new Date();
+            const dataHora = agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR');
+            const logoHtml = db.config.logo ? `<img src="${db.config.logo}" style="max-height: 90px; margin-bottom: 15px;">` : '';
+            
+            let linhasTabela = '';
+            const parcelas = db.parcelas ? db.parcelas.filter(p => p.cimObreiro === obreiroLogado.cim).sort((a,b) => new Date(a.vencimento) - new Date(b.vencimento)) : [];
+                                       
+            parcelas.forEach(p => {
+                const corStatus = p.status === 'pago' ? '#2e7d32' : (p.status === 'anistiado' ? '#8e24aa' : '#c62828');
+                linhasTabela += `
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">${p.ref}</td>
+                        <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">${p.vencimento.split('-').reverse().join('/')}</td>
+                        <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">R$ ${p.valor.toFixed(2)}</td>
+                        <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold; color: ${corStatus}; text-align: center;">${p.status.toUpperCase()}</td>
+                    </tr>
+                `;
+            });
+
+            const conteudoPdf = `
+                <div style="font-family: Arial, sans-serif; padding: 40px; color: #333; max-width: 100%;">
+                    <div style="text-align: center; border-bottom: 2px solid #d4af37; padding-bottom: 20px; margin-bottom: 30px;">
+                        ${logoHtml}
+                        <h2 style="margin: 0; color: #0a2342; font-size: 24px; text-transform: uppercase;">Loja Maçônica ${db.config.lojaNome} nº ${db.config.lojaNumero}</h2>
+                        <h3 style="margin: 10px 0 0 0; color: #555; font-size: 18px;">EXTRATO FINANCEIRO INDIVIDUAL</h3>
+                    </div>
+                    
+                    <div style="margin-bottom: 30px; background: #f4f4f9; padding: 20px; border-radius: 8px; border-left: 6px solid #0a2342; font-size: 16px;">
+                        <p style="margin: 6px 0;"><strong>Obreiro:</strong> Ir.'. ${obreiroLogado.nome}</p>
+                        <p style="margin: 6px 0;"><strong>CIM:</strong> ${obreiroLogado.cim}</p>
+                        <p style="margin: 6px 0;"><strong>Emitido em:</strong> ${dataHora}</p>
+                    </div>
+                    
+                    <table style="width: 100%; border-collapse: collapse; font-size: 16px; text-align: left;">
+                        <thead>
+                            <tr style="background-color: #0a2342; color: white;">
+                                <th style="padding: 12px; border: 1px solid #ddd;">Referência</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: center;">Vencimento</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: center;">Valor</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: center;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${linhasTabela || '<tr><td colspan="4" style="text-align:center; padding:20px;">Sem registros.</td></tr>'}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            const opt = {
+                margin: 15,
+                filename: `Relatorio_${obreiroLogado.nome.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            
+            html2pdf().set(opt).from(conteudoPdf).save();
+        }
+
+        // Geração do PDF do Recibo (A4) - Ajustado ao topo e com rodapé
+        function baixarRecibo(id) {
+            const p = db.parcelas.find(x => x.id === id);
+            const dataBr = p.dataPgto ? p.dataPgto.split('-').reverse().join('/') : '---';
+            const logoHtml = db.config.logo ? `<img src="${db.config.logo}" style="max-height: 100px; margin-bottom: 10px;">` : '';
+            
+            const conteudo = `
+                <div style="font-family: Arial, sans-serif; padding: 10px 40px 40px 40px; color: #333; max-width: 100%;">
+                    
+                    <!-- Cabeçalho alinhado mais ao topo -->
+                    <div style="text-align: center; border-bottom: 2px solid #d4af37; padding-bottom: 20px; margin-bottom: 30px;">
+                        ${logoHtml}
+                        <h2 style="margin:0; color: #0a2342; font-size: 26px; text-transform: uppercase;">Loja Maçônica ${db.config.lojaNome} nº ${db.config.lojaNumero}</h2>
+                        <h3 style="margin: 10px 0 0 0; color: #555; font-size: 20px;">RECIBO DE PAGAMENTO</h3>
+                    </div>
+                    
+                    <!-- Corpo do Recibo -->
+                    <p style="font-size: 18px; line-height: 1.8;">Recebemos do Ir.'. <b>${obreiroLogado.nome}</b> (CIM: ${obreiroLogado.cim}),</p>
+                    <p style="font-size: 18px; line-height: 1.8;">a quantia de <b>R$ ${p.valor.toFixed(2)}</b> referente a: <strong>${p.ref}</strong>.</p>
+                    <p style="font-size: 18px; line-height: 1.8;">Data do Pagamento: <strong>${dataBr}</strong></p>
+                    
+                    <!-- Área de Assinatura com linha -->
+                    <div style="text-align: center; width: 60%; margin: 120px auto 40px auto;">
+                        <div style="border-top: 1px solid #000; padding-top: 10px;">
+                            <span style="font-size: 16px; font-weight: bold; text-transform: uppercase;">${db.config.tesNome || "Tesouraria"}</span><br>
+                            <span style="font-size: 14px; color: #555;">Tesoureiro</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Mensagem de Rodapé -->
+                    <div style="text-align: center; margin-top: 80px; padding-top: 30px;">
+                        <p style="margin: 5px 0; font-size: 16px; font-weight: bold; color: #0a2342; font-style: italic;">
+                            "SER MAÇOM É TAMBÉM MANTER SUAS OBRIGAÇÕES EM DIA"
+                        </p>
+                        <p style="margin: 10px 0 0 0; font-size: 14px; font-weight: bold; color: #555;">
+                            AGRADECIMENTOS EM NOME DA LOJA ${db.config.lojaNome.toUpperCase()}
+                        </p>
+                    </div>
+
+                </div>
+            `;
+
+            const opt = {
+                margin: 10,
+                filename: `Recibo_${p.ref.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(conteudo).save();
+        }
+    </script>
+</body>
+</html>
